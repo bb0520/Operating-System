@@ -3,6 +3,7 @@ use crate::{
     task::{exit_current_and_run_next, suspend_current_and_run_next},
     timer::get_time_us,
 };
+use crate::task::{get_syscall_count};
 
 #[repr(C)]
 #[derive(Debug)]
@@ -38,8 +39,30 @@ pub fn sys_get_time(ts: *mut TimeVal, _tz: usize) -> isize {
     0
 }
 
-// TODO: implement the syscall
-pub fn sys_trace(_trace_request: usize, _id: usize, _data: usize) -> isize {
+/// sys_trace
+pub fn sys_trace(trace_request: usize, id: usize, data: usize) -> isize {
     trace!("kernel: sys_trace");
-    -1
+    match trace_request {
+        // 0: read 1 byte
+        0 => {
+            let ptr = id as *const u8;
+            unsafe {
+                *ptr as isize
+            }
+        }
+        // 1: write 1 byte
+        1 => {
+            let ptr = id as *mut u8;
+            unsafe {
+                *ptr = data as u8;
+            }
+            0
+        }
+        // 2: get syscall count
+        2 => {
+            get_syscall_count(id)
+        }
+        // else:
+        _ => -1,
+    }
 }
