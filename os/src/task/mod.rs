@@ -57,6 +57,9 @@ lazy_static! {
         let mut tasks: Vec<TaskControlBlock> = Vec::new();
         for i in 0..num_app {
             tasks.push(TaskControlBlock::new(get_app_data(i), i));
+        for (i, task) in tasks.iter_mut().enumerate() {
+            task.task_cx = TaskContext::goto_restore(init_app_cx(i));
+            task.task_status = TaskStatus::Ready;
         }
         TaskManager {
             num_app,
@@ -154,6 +157,27 @@ impl TaskManager {
         }
     }
 }
+
+/// increase syscall count of current task for syscall_id
+pub fn increment_syscall_count(syscall_id: usize) {
+    let mut inner = TASK_MANAGER.inner.exclusive_access();
+    let current = inner.current_task;
+    if syscall_id < 500 {
+        inner.tasks[current].syscall_counts[syscall_id] += 1;
+    }
+}
+
+/// get syscall count of current task for syscall_id
+pub fn get_syscall_count(syscall_id: usize) -> isize {
+    let inner = TASK_MANAGER.inner.exclusive_access();
+    let current = inner.current_task;
+    if syscall_id < 500 {
+        inner.tasks[current].syscall_counts[syscall_id] as isize
+    } else {
+        -1
+    }
+}
+
 
 /// Run the first task in task list.
 pub fn run_first_task() {
