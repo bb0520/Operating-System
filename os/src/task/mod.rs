@@ -223,3 +223,14 @@ pub fn current_trap_cx() -> &'static mut TrapContext {
 pub fn change_program_brk(size: i32) -> Option<usize> {
     TASK_MANAGER.change_current_program_brk(size)
 }
+
+/// 获取当前任务并执行一个关于 MemorySet 的操作
+pub fn current_task_mmap_action<F, T>(f: F) -> T
+where
+    F: FnOnce(&mut TaskControlBlock) -> T,
+{
+    let mut manager_inner = TASK_MANAGER.inner.exclusive_access();
+    let cur = manager_inner.current_task;
+    // 在闭包中处理当前任务
+    f(&mut manager_inner.tasks[cur])
+}

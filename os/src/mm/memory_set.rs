@@ -262,6 +262,47 @@ impl MemorySet {
             false
         }
     }
+    
+    /// mmap 调用的核心：带重叠检查的插入
+    pub fn insert_framed_area_check(
+        &mut self,
+        start_va: VirtAddr,
+        end_va: VirtAddr,
+        permission: MapPermission,
+    ) -> isize {
+        let start_vpn = start_va.floor();
+        let end_vpn = end_va.ceil();
+
+        // 1. 检查重叠
+        for area in self.areas.iter() {
+            if area.is_overlap(start_vpn, end_vpn) {
+                return -1; // 发现地址空间冲突
+            }
+        }
+
+        // 2. 没重叠
+        self.insert_framed_area(start_va, end_va, permission);
+        0
+    }
+
+    /// munmap 调用的核心：查找并删除一个逻辑段
+    pub fn remove_framed_area(&mut self, start_va: VirtAddr, end_va: VirtAddr) -> isize {
+        let start_vpn = start_va.floor();
+        let end_vpn = end_va.ceil();
+
+        // 找到起始和结束页号完全匹配的 MapArea 下标
+        if let Some((idx, _)) = self.areas.iter().enumerate().find(|(_, area)| {
+            area.vpn_range.get_start() == start_vpn && area.vpn_range.get_end() == end_vpn
+        }) {
+            // 从向量中移除并拿到这个 MapArea
+            let mut area = self.areas.remove(idx);
+            // 关键：清理页表映射并释放物理页帧
+            area.unmap(&mut self.page_table);
+            0
+        } else {
+            -1 // 找不到对应的段
+        }
+    }
 }
 /// map area structure, controls a contiguous piece of virtual memory
 pub struct MapArea {
@@ -356,6 +397,15 @@ impl MapArea {
             current_vpn.step();
         }
     }
+
+    pub fn is_overlap(&self, start_vpn: VirtPageNum, end_vpn: VirtPageNum) -> bool {
+        use core::cmp::{max, min};
+        let self_start = self.vpn_range.get_start();
+        let self_end = self.vpn_range.get_end();
+        // 重叠条件：max(start1, start2) < min(end1, end2)
+        max(self_start, start_vpn) < min(self_end, end_vpn)
+    }
+
 }
 
 #[derive(Copy, Clone, PartialEq, Debug)]
