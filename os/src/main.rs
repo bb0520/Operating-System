@@ -100,6 +100,8 @@ pub fn rust_main() -> ! {
     clear_bss();
     kernel_log_info();
     mm::init();
+    mm::heap_test();
+    mm::heap_benchmark();
     println!("[kernel] back to world!");
     mm::remap_test();
     trap::init();
