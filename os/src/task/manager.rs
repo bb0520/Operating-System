@@ -4,6 +4,9 @@ use crate::sync::UPSafeCell;
 use alloc::collections::VecDeque;
 use alloc::sync::Arc;
 use lazy_static::*;
+
+const BIG_STRIDE: usize = 100000;
+
 ///A array of `TaskControlBlock` that is thread-safe
 pub struct TaskManager {
     ready_queue: VecDeque<Arc<TaskControlBlock>>,
@@ -22,9 +25,33 @@ impl TaskManager {
         self.ready_queue.push_back(task);
     }
     /// Take a process out of the ready queue
-    pub fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {
-        self.ready_queue.pop_front()
-    }
+    pub fn fetch(&mut self) -> Option<Arc<TaskControlBlock>> {                                                                                                      
+        if self.ready_queue.is_empty() {                                                                                                                            
+            return None;                                                                                                                                            
+        }                                                                                                                                                           
+                                                                                                                                                                    
+        // 1. 找到 stride 最小的任务                                                                                                                                
+        let mut min_idx = 0;                                                                                                                                        
+        let mut min_stride = usize::MAX;                                                                                                                            
+        for (i, task) in self.ready_queue.iter().enumerate() {                                                                                                      
+            let stride = task.inner_exclusive_access().stride;                                                                                                      
+            if stride < min_stride {                                                                                                                                
+                min_stride = stride;                                                                                                                                
+                min_idx = i;                                                                                                                                        
+            }                                                                                                                                                       
+        }                                                                                                                                                           
+                                                                                                                                                                    
+        // 2. 取出该任务                                                                                                                                            
+        let task = self.ready_queue.remove(min_idx)?;                                                                                                               
+                                                                                                                                                                    
+        // 3. 更新 stride: stride += BIG_STRIDE / priority
+        {
+            let mut inner = task.inner_exclusive_access();
+            inner.stride += BIG_STRIDE / inner.priority;
+        }                                                                                                          
+                                                                                                                                                                    
+        Some(task)                                                                                                                                                  
+    } 
 }
 
 lazy_static! {
