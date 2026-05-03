@@ -158,6 +158,24 @@ impl PageTable {
     pub fn token(&self) -> usize {
         8usize << 60 | self.root_ppn.0
     }
+
+    /// 核心检查函数：
+    /// 给定一个虚拟页号(vpn)，检查它是否映射，并且是否具有 required_flags 权限
+    pub fn check_permission(&self, vpn: VirtPageNum, required_flags: PTEFlags) -> Result<PhysPageNum, ()> {
+        if let Some(pte) = self.translate(vpn) {
+            let flags = pte.flags();
+            // 权限校验逻辑：
+            // 1. 必须是有效的 (V) —— translate 内部其实已经查过了，但 flags 检查更稳
+            // 2. 必须是用户可见的 (U)
+            // 3. 必须包含我们请求的权限位 (required_flags)
+            if flags.contains(PTEFlags::V) && 
+               flags.contains(PTEFlags::U) && 
+               flags.contains(required_flags) {
+                return Ok(pte.ppn());
+            }
+        }
+        Err(())
+    }
 }
 
 /// Translate&Copy a ptr[u8] array with LENGTH len to a mutable u8 Vec through page table

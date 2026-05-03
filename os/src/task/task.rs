@@ -68,6 +68,9 @@ pub struct TaskControlBlockInner {
 
     /// Program break
     pub program_brk: usize,
+
+    /// The syscall counts
+    pub syscall_counts: [usize; 500],
 }
 
 impl TaskControlBlockInner {
