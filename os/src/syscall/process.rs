@@ -3,7 +3,6 @@
 use alloc::sync::Arc;
 use crate::{
     fs::{open_file, OpenFlags},
-    loader::get_app_data_by_name,
     mm::{translated_refmut, translated_str,
         translated_byte_buffer, MapPermission},
     task::{
@@ -203,14 +202,14 @@ pub fn sys_spawn(path: *const u8) -> isize {
     let path = translated_str(token, path);
 
     // 2. 查找应用
-    let data = match get_app_data_by_name(&path) {
-        Some(d) => d,
+    let data = match open_file(path.as_str(), OpenFlags::RDONLY) {
+        Some(inode) => inode.read_all(),
         None => return -1,
     };
 
     // 3. 获取当前进程并调用 spawn 方法
     let parent_task = current_task().unwrap();
-    let child_task = parent_task.spawn(data);
+    let child_task = parent_task.spawn(&data);
 
     // 4. 获取子进程 PID
     let child_pid = child_task.pid.0;

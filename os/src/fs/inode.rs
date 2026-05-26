@@ -8,6 +8,7 @@ use super::File;
 use crate::drivers::BLOCK_DEVICE;
 use crate::mm::UserBuffer;
 use crate::sync::UPSafeCell;
+use super::{Stat, StatMode};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use bitflags::*;
@@ -56,6 +57,7 @@ impl OSInode {
 }
 
 lazy_static! {
+    /// Root inode of the filesystem
     pub static ref ROOT_INODE: Arc<Inode> = {
         let efs = EasyFileSystem::open(BLOCK_DEVICE.clone());
         Arc::new(EasyFileSystem::root_inode(&efs))
@@ -155,5 +157,15 @@ impl File for OSInode {
             total_write_size += write_size;
         }
         total_write_size
+    }
+    fn fstat(&self) -> Stat {
+        let inner = self.inner.exclusive_access();
+        Stat {
+            dev: 0,
+            ino: inner.inode.inode_id() as u64,
+            mode: if inner.inode.is_dir() { StatMode::DIR } else { StatMode::FILE },
+            nlink: inner.inode.nlink(),
+            pad: [0; 7],
+        }
     }
 }
