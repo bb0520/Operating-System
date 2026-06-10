@@ -114,6 +114,13 @@ pub fn check_sem_deadlock(
     let mut allocation = inner.sem_allocation.clone();
     let mut need = vec![vec![0usize; m]; n];
 
+    // Safety: ensure allocation rows match task count
+    if allocation.len() < n {
+        while allocation.len() < n {
+            allocation.push(vec![0; m]);
+        }
+    }
+
     for i in 0..n {
         while allocation[i].len() < m {
             allocation[i].push(0);
