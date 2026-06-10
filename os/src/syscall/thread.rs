@@ -1,5 +1,6 @@
 use crate::{
     mm::kernel_token,
+    sync::ensure_thread_allocation,
     task::{add_task, current_task, TaskControlBlock},
     trap::{trap_handler, TrapContext},
 };
@@ -41,6 +42,7 @@ pub fn sys_thread_create(entry: usize, arg: usize) -> isize {
         tasks.push(None);
     }
     tasks[new_task_tid] = Some(Arc::clone(&new_task));
+    ensure_thread_allocation(&mut process_inner, new_task_tid);
     let new_task_trap_cx = new_task_inner.get_trap_cx();
     *new_task_trap_cx = TrapContext::app_init_context(
         entry,
